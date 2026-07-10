@@ -27,7 +27,11 @@ export async function getDashboardData(): Promise<DashboardData> {
         .from('reward_spends')
         .select('*')
         .order('created_at', { ascending: false }),
-      supabase.from('reward_settings').select('reward_percent').maybeSingle(),
+      supabase
+        .from('reward_settings')
+        .select('reward_percent')
+        .eq('id', 1)
+        .maybeSingle(),
     ])
 
   const toNum = <T extends Record<string, unknown>>(
@@ -136,17 +140,14 @@ export async function spendReward(input: {
 
 export async function updateRewardPercent(percent: number) {
   const { supabase } = await requireUser()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
 
   const { error } = await supabase.from('reward_settings').upsert(
     {
-      user_id: user!.id,
+      id: 1,
       reward_percent: percent,
       updated_at: new Date().toISOString(),
     },
-    { onConflict: 'user_id' },
+    { onConflict: 'id' },
   )
   if (error) throw new Error(error.message)
   revalidatePath('/')
