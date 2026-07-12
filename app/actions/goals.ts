@@ -30,7 +30,8 @@ export async function getDashboardData(): Promise<DashboardData> {
       supabase
         .from('reward_settings')
         .select('reward_percent')
-        .eq('id', 1)
+        .order('updated_at', { ascending: false })
+        .limit(1)
         .maybeSingle(),
     ])
 
@@ -63,8 +64,9 @@ export async function createGoal(input: {
   color: string
   target_amount: number
 }) {
-  const { supabase } = await requireUser()
+  const { supabase, user } = await requireUser()
   const { error } = await supabase.from('goals').insert({
+    user_id: user.id,
     name: input.name,
     emoji: input.emoji,
     color: input.color,
@@ -87,7 +89,7 @@ export async function addContribution(input: {
   note?: string
   contributor?: string
 }) {
-  const { supabase } = await requireUser()
+  const { supabase, user } = await requireUser()
 
   const { data: goal, error: goalErr } = await supabase
     .from('goals')
@@ -97,6 +99,7 @@ export async function addContribution(input: {
   if (goalErr || !goal) throw new Error(goalErr?.message ?? 'Goal not found')
 
   const { error: insertErr } = await supabase.from('contributions').insert({
+    user_id: user.id,
     goal_id: input.goal_id,
     amount: input.amount,
     note: input.note ?? null,
@@ -128,8 +131,9 @@ export async function spendReward(input: {
   description: string
   spender?: string
 }) {
-  const { supabase } = await requireUser()
+  const { supabase, user } = await requireUser()
   const { error } = await supabase.from('reward_spends').insert({
+    user_id: user.id,
     amount: input.amount,
     description: input.description,
     spender: input.spender ?? null,
@@ -139,15 +143,18 @@ export async function spendReward(input: {
 }
 
 export async function updateRewardPercent(percent: number) {
-  const { supabase } = await requireUser()
+  const { supabase, user } = await requireUser()
 
+  // reward_settings is keyed by user_id, but the household treats it as one
+  // shared rate: whichever partner last adjusts it applies to both, since
+  // getDashboardData reads back whichever row was updated most recently.
   const { error } = await supabase.from('reward_settings').upsert(
     {
-      id: 1,
+      user_id: user.id,
       reward_percent: percent,
       updated_at: new Date().toISOString(),
     },
-    { onConflict: 'id' },
+    { onConflict: 'user_id' },
   )
   if (error) throw new Error(error.message)
   revalidatePath('/')
