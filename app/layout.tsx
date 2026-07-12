@@ -27,8 +27,8 @@ export const metadata: Metadata = {
     title: 'Nest Egg',
   },
   icons: {
-    icon: '/icon-192.png',
-    apple: '/icon-192.png',
+    icon: '/icon.svg',
+    apple: '/apple-icon.png',
   },
 }
 

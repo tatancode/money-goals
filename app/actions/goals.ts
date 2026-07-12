@@ -27,7 +27,12 @@ export async function getDashboardData(): Promise<DashboardData> {
         .from('reward_spends')
         .select('*')
         .order('created_at', { ascending: false }),
-      supabase.from('reward_settings').select('reward_percent').maybeSingle(),
+      supabase
+        .from('reward_settings')
+        .select('reward_percent')
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
     ])
 
   const toNum = <T extends Record<string, unknown>>(
@@ -44,7 +49,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       toNum(g, ['target_amount', 'saved_amount']),
     ),
     contributions: (contributionsRes.data ?? []).map((c) =>
-      toNum(c, ['amount']),
+      toNum(c, ['amount', 'reward_percent']),
     ),
     spends: (spendsRes.data ?? []).map((s) => toNum(s, ['amount'])),
     rewardPercent: settingsRes.data
@@ -59,8 +64,9 @@ export async function createGoal(input: {
   color: string
   target_amount: number
 }) {
-  const { supabase } = await requireUser()
+  const { supabase, user } = await requireUser()
   const { error } = await supabase.from('goals').insert({
+    user_id: user.id,
     name: input.name,
     emoji: input.emoji,
     color: input.color,
@@ -83,40 +89,47 @@ export async function addContribution(input: {
   note?: string
   contributor?: string
 }) {
-  const { supabase } = await requireUser()
+  const { supabase, user } = await requireUser()
 
-  const { data: goal, error: goalErr } = await supabase
+  // saved_amount/completed_at are updated atomically by a DB trigger on
+  // insert, so concurrent contributions from both partners can't race each
+  // other. We just need the goal's completed_at before and after to know if
+  // *this* contribution was the one that finished it.
+  const { data: before, error: beforeErr } = await supabase
     .from('goals')
-    .select('saved_amount, target_amount, completed_at')
+    .select('completed_at')
     .eq('id', input.goal_id)
     .single()
-  if (goalErr || !goal) throw new Error(goalErr?.message ?? 'Goal not found')
+  if (beforeErr || !before) throw new Error(beforeErr?.message ?? 'Goal not found')
+
+  const { data: settings } = await supabase
+    .from('reward_settings')
+    .select('reward_percent')
+    .order('updated_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
   const { error: insertErr } = await supabase.from('contributions').insert({
+    user_id: user.id,
     goal_id: input.goal_id,
     amount: input.amount,
     note: input.note ?? null,
     contributor: input.contributor ?? null,
+    reward_percent: settings ? Number(settings.reward_percent) : 10,
   })
   if (insertErr) throw new Error(insertErr.message)
 
-  const newSaved = Number(goal.saved_amount) + input.amount
-  const justCompleted =
-    !goal.completed_at && newSaved >= Number(goal.target_amount)
-
-  const { error: updateErr } = await supabase
+  const { data: after, error: afterErr } = await supabase
     .from('goals')
-    .update({
-      saved_amount: newSaved,
-      completed_at: justCompleted
-        ? new Date().toISOString()
-        : goal.completed_at,
-    })
+    .select('saved_amount, completed_at')
     .eq('id', input.goal_id)
-  if (updateErr) throw new Error(updateErr.message)
+    .single()
+  if (afterErr || !after) throw new Error(afterErr?.message ?? 'Goal not found')
+
+  const justCompleted = !before.completed_at && Boolean(after.completed_at)
 
   revalidatePath('/')
-  return { justCompleted, newSaved }
+  return { justCompleted, newSaved: Number(after.saved_amount) }
 }
 
 export async function spendReward(input: {
@@ -124,8 +137,9 @@ export async function spendReward(input: {
   description: string
   spender?: string
 }) {
-  const { supabase } = await requireUser()
+  const { supabase, user } = await requireUser()
   const { error } = await supabase.from('reward_spends').insert({
+    user_id: user.id,
     amount: input.amount,
     description: input.description,
     spender: input.spender ?? null,
@@ -135,14 +149,14 @@ export async function spendReward(input: {
 }
 
 export async function updateRewardPercent(percent: number) {
-  const { supabase } = await requireUser()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const { supabase, user } = await requireUser()
 
+  // reward_settings is keyed by user_id, but the household treats it as one
+  // shared rate: whichever partner last adjusts it applies to both, since
+  // getDashboardData reads back whichever row was updated most recently.
   const { error } = await supabase.from('reward_settings').upsert(
     {
-      user_id: user!.id,
+      user_id: user.id,
       reward_percent: percent,
       updated_at: new Date().toISOString(),
     },

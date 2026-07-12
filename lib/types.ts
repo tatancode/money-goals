@@ -15,6 +15,8 @@ export type Contribution = {
   amount: number
   note: string | null
   contributor: string | null
+  /** Reward rate in effect when this contribution was made (locked in). */
+  reward_percent: number
   created_at: string
 }
 

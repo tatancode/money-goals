@@ -1,0 +1,13 @@
+{
+  "name": "Nest Egg — Our Savings Adventure",
+  "short_name": "Nest Egg",
+  "description": "A playful savings tracker for couples.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fdfcf5",
+  "theme_color": "#3bbd9a",
+  "icons": [
+    { "src": "/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/apple-icon.png", "type": "image/png", "sizes": "180x180" }
+  ]
+}
