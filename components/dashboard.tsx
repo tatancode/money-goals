@@ -33,7 +33,7 @@ export function Dashboard({
   const { goals, contributions, spends, rewardPercent } = data
   const totalSaved = goals.reduce((sum, g) => sum + g.saved_amount, 0)
   const goalsCompleted = goals.filter((g) => g.completed_at).length
-  const balance = rewardBalance(contributions, spends, rewardPercent)
+  const balance = rewardBalance(contributions, spends)
 
   const handleDelete = async (goal: Goal) => {
     if (!confirm(`Delete "${goal.name}"? This can't be undone.`)) return

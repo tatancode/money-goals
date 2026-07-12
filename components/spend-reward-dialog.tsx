@@ -43,7 +43,9 @@ export function SpendRewardDialog({
     e.preventDefault()
     const value = Number.parseFloat(amount)
     if (!value || value <= 0) return setError('Enter an amount above $0')
-    if (value > balance)
+    // Compare in cents to avoid floating-point rounding blocking an
+    // exact-balance spend (e.g. 0.1 + 0.2 !== 0.3).
+    if (Math.round(value * 100) > Math.round(balance * 100))
       return setError(`You only have ${formatMoney(balance)} of fun money`)
     if (!description.trim()) return setError('What are you treating yourself to?')
 

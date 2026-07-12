@@ -4,11 +4,16 @@ export function totalSaved(contributions: Contribution[]): number {
   return contributions.reduce((sum, c) => sum + c.amount, 0)
 }
 
-export function rewardEarned(
-  contributions: Contribution[],
-  rewardPercent: number,
-): number {
-  return totalSaved(contributions) * (rewardPercent / 100)
+/**
+ * Each contribution earned reward at whatever rate was active when it was
+ * made, so changing the household's rate later doesn't retroactively change
+ * what past contributions are worth.
+ */
+export function rewardEarned(contributions: Contribution[]): number {
+  return contributions.reduce(
+    (sum, c) => sum + c.amount * (c.reward_percent / 100),
+    0,
+  )
 }
 
 export function rewardSpent(spends: RewardSpend[]): number {
@@ -19,7 +24,6 @@ export function rewardSpent(spends: RewardSpend[]): number {
 export function rewardBalance(
   contributions: Contribution[],
   spends: RewardSpend[],
-  rewardPercent: number,
 ): number {
-  return rewardEarned(contributions, rewardPercent) - rewardSpent(spends)
+  return rewardEarned(contributions) - rewardSpent(spends)
 }

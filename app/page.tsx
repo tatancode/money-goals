@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getDashboardData } from '@/app/actions/goals'
 import { Dashboard } from '@/components/dashboard'
@@ -8,7 +9,9 @@ export default async function Page() {
     data: { user },
   } = await supabase.auth.getUser()
 
+  if (!user) redirect('/auth/login')
+
   const data = await getDashboardData()
 
-  return <Dashboard data={data} userEmail={user?.email ?? ''} />
+  return <Dashboard data={data} userEmail={user.email ?? ''} />
 }

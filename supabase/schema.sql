@@ -42,10 +42,42 @@ create table if not exists contributions (
   amount numeric(12, 2) not null check (amount > 0),
   note text,
   contributor text,
+  -- The household's reward rate at the moment this contribution was made,
+  -- so later changes to the rate don't retroactively change what past
+  -- contributions earned.
+  reward_percent numeric(5, 2) not null default 10,
   created_at timestamptz not null default now()
 );
 
+-- Safety net for tables created before reward_percent existed.
+alter table contributions
+  add column if not exists reward_percent numeric(5, 2) not null default 10;
+
 create index if not exists contributions_goal_id_idx on contributions (goal_id);
+
+-- Keep goals.saved_amount / completed_at in sync with contributions
+-- atomically (in the same transaction as the insert), so concurrent
+-- contributions from both partners can't race each other or leave the
+-- goal's total out of sync with its contributions.
+create or replace function nest_egg_apply_contribution() returns trigger as $$
+begin
+  update goals
+  set
+    saved_amount = saved_amount + new.amount,
+    completed_at = case
+      when completed_at is null and saved_amount + new.amount >= target_amount
+        then now()
+      else completed_at
+    end
+  where id = new.goal_id;
+  return new;
+end;
+$$ language plpgsql security definer set search_path = public;
+
+drop trigger if exists trg_contributions_apply on contributions;
+create trigger trg_contributions_apply
+  after insert on contributions
+  for each row execute function nest_egg_apply_contribution();
 
 create table if not exists reward_spends (
   id uuid primary key default gen_random_uuid(),

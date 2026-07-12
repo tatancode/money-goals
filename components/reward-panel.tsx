@@ -24,6 +24,7 @@ export function RewardPanel({
 }) {
   const [spendOpen, setSpendOpen] = useState(false)
   const [percent, setPercent] = useState(rewardPercent)
+  const [rateError, setRateError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
   return (
@@ -63,12 +64,22 @@ export function RewardPanel({
             onValueChange={(v) => {
               const value = Array.isArray(v) ? v[0] : v
               setPercent(value)
+              setRateError(null)
             }}
             onValueCommitted={(v) => {
               const value = Array.isArray(v) ? v[0] : v
               startTransition(async () => {
-                await updateRewardPercent(value)
-                onChanged()
+                try {
+                  await updateRewardPercent(value)
+                  onChanged()
+                } catch (err) {
+                  setPercent(rewardPercent)
+                  setRateError(
+                    err instanceof Error
+                      ? err.message
+                      : 'Could not save the reward rate',
+                  )
+                }
               })
             }}
             className="flex-1"
@@ -77,6 +88,7 @@ export function RewardPanel({
             {percent}%
           </span>
         </div>
+        {rateError && <p className="text-xs text-destructive">{rateError}</p>}
 
         {recentSpends.length > 0 && (
           <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
