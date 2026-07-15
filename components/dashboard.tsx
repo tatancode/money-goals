@@ -37,12 +37,20 @@ export function Dashboard({
 
   const handleDelete = async (goal: Goal) => {
     if (!confirm(`Delete "${goal.name}"? This can't be undone.`)) return
-    const result = await deleteGoal(goal.id)
-    if (!result.ok) {
-      alert(`Couldn't delete that goal: ${result.error}`)
-      return
+    try {
+      const result = await deleteGoal(goal.id)
+      if (!result.ok) {
+        alert(`Couldn't delete that goal: ${result.error}`)
+        return
+      }
+      refresh()
+    } catch (e) {
+      alert(
+        `Couldn't delete that goal: ${
+          e instanceof Error ? e.message : 'Something went wrong'
+        }`,
+      )
     }
-    refresh()
   }
 
   const handleContributed = (result: { justCompleted: boolean }) => {
