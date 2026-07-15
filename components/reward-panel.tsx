@@ -70,7 +70,12 @@ export function RewardPanel({
               const value = Array.isArray(v) ? v[0] : v
               startTransition(async () => {
                 try {
-                  await updateRewardPercent(value)
+                  const result = await updateRewardPercent(value)
+                  if (!result.ok) {
+                    setPercent(rewardPercent)
+                    setRateError(result.error)
+                    return
+                  }
                   onChanged()
                 } catch (err) {
                   setPercent(rewardPercent)

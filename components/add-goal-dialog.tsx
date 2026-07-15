@@ -48,12 +48,16 @@ export function AddGoalDialog({
     setSaving(true)
     setError(null)
     try {
-      await createGoal({
+      const result = await createGoal({
         name: name.trim(),
         emoji,
         color,
         target_amount: amount,
       })
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
       reset()
       onOpenChange(false)
       onCreated()

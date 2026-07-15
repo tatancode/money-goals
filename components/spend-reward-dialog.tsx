@@ -52,11 +52,15 @@ export function SpendRewardDialog({
     setSaving(true)
     setError(null)
     try {
-      await spendReward({
+      const result = await spendReward({
         amount: value,
         description: description.trim(),
         spender: spender.trim() || undefined,
       })
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
       reset()
       onOpenChange(false)
       onSpent()

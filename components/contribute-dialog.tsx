@@ -67,13 +67,17 @@ export function ContributeDialog({
         note: note.trim() || undefined,
         contributor: contributor.trim() || undefined,
       })
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
       if (contributor.trim()) {
         localStorage.setItem(CONTRIBUTOR_KEY, contributor.trim())
       }
       coinBurst(0.5, 0.6)
       reset()
       onOpenChange(false)
-      onContributed(result)
+      onContributed({ justCompleted: result.justCompleted })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong')
     } finally {
