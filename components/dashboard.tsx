@@ -37,7 +37,11 @@ export function Dashboard({
 
   const handleDelete = async (goal: Goal) => {
     if (!confirm(`Delete "${goal.name}"? This can't be undone.`)) return
-    await deleteGoal(goal.id)
+    const result = await deleteGoal(goal.id)
+    if (!result.ok) {
+      alert(`Couldn't delete that goal: ${result.error}`)
+      return
+    }
     refresh()
   }
 
