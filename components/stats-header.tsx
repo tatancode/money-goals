@@ -4,6 +4,7 @@ import { getLevelProgress } from '@/lib/levels'
 import { formatMoney } from '@/lib/goal-style'
 import { AnimatedNumber } from '@/components/animated-number'
 import { SignOutButton } from '@/components/sign-out-button'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 export function StatsHeader({
   totalSaved,
@@ -64,6 +65,7 @@ export function StatsHeader({
             </span>
           </p>
         </div>
+        <ThemeToggle />
         <SignOutButton />
       </div>
     </div>
